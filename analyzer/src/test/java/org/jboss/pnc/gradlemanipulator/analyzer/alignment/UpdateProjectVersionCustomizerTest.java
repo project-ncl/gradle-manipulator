@@ -757,4 +757,31 @@ public class UpdateProjectVersionCustomizerTest {
         assertThat(calculate(root, root, translations)).isEqualTo("0.17.0.redhat-00005");
         assertThat(calculate(root, alpha, translations)).isEqualTo("0.17.0.alpha-redhat-00002");
     }
+
+    /**
+     * Issue #704: When versionOverride is configured and an existing manipulation.json is present,
+     * the calculation must start from versionOverride and ignore the prior file version.
+     */
+    @Test
+    public void versionOverrideTakesPrecedenceOverExistingManipulationFile() throws IOException, ManipulationException {
+        System.setProperty("versionOverride", "3.0.0");
+        System.setProperty("versionIncrementalSuffix", "redhat");
+        System.setProperty("ignoreUnresolvableDependencies", "true");
+
+        final File rootDir = tempDir.newFolder("override-with-manipulation-json");
+        final Project root = ProjectBuilder.builder().withName("root").withProjectDir(rootDir).build();
+        root.setVersion("1.0.0");
+        root.setGroup("org.acme.gradle");
+
+        writeManipulationJson(rootDir, "1.0.0.redhat-00004", "root", "1.0.0.redhat-00004");
+
+        // The base GAV added to the cache with versionOverride is 3.0.0 (from AlignmentTask.resolveBaseVersion)
+        final ProjectVersionRef pvr = new SimpleProjectVersionRef("org.acme.gradle", "root", "3.0.0");
+        ManipulationCache.getCache(root).addGAV(root, pvr);
+
+        final Map<ProjectVersionRef, String> translation = Collections.singletonMap(pvr, "3.0.0.redhat-00002");
+        final String result = calculate(root, root, translation);
+
+        assertThat(result).isEqualTo("3.0.0.redhat-00003");
+    }
 }

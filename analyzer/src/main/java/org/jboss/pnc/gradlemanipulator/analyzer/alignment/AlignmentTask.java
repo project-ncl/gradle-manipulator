@@ -1168,10 +1168,15 @@ public class AlignmentTask extends DefaultTask {
             Configuration configuration) {
         String resolvedVersion = currentProjectVersion;
 
-        // If a prior manipulation.json exists, replace the project version sent to the
-        // REST endpoint with the previously manipulated version so that DA can compute
-        // the correct next increment from the already-aligned base.
-        if (existingRootModel != null) {
+        // If a versionOverride is explicitly configured, it always takes precedence over
+        // any pre-existing manipulation.json for both the REST lookup and calculation.
+        if (configuration.versionOverride() != null) {
+            logger.info(
+                    "Ignoring existing {} for project path '{}': {} takes precedence.",
+                    ManipulationIO.MANIPULATION_FILE_NAME,
+                    project.getPath(),
+                    "versionOverride");
+        } else if (existingRootModel != null) {
             ManipulationModel existingNode;
             try {
                 existingNode = existingRootModel.findCorrespondingChild(project.getPath());

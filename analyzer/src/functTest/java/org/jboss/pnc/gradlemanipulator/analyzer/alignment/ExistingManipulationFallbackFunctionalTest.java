@@ -13,6 +13,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.HashMap;
+import java.util.Map;
 import org.jboss.pnc.gradlemanipulator.analyzer.alignment.TestUtils.TestManipulationModel;
 import org.jboss.pnc.gradlemanipulator.common.Configuration;
 import org.jboss.pnc.mavenmanipulator.common.exception.ManipulationException;
@@ -137,5 +139,50 @@ public class ExistingManipulationFallbackFunctionalTest extends AbstractWiremock
                 postRequestedFor(urlEqualTo("/da/rest/v-1/" + DefaultTranslator.Endpoint.LOOKUP_LATEST))
                         .withRequestBody(containing("\"version\":\"1.0.1\""))
                         .withRequestBody(containing("\"artifactId\":\"new-child\"")));
+    }
+
+    /**
+     * Issue #704: When {@code versionOverride} is configured and an existing {@code manipulation.json} is present,
+     * {@code versionOverride} must win over the existing file version for both the DA REST lookup and version
+     * calculation.
+     */
+    @Test
+    public void versionOverrideTakesPrecedenceOverExistingManipulationFile()
+            throws IOException, URISyntaxException, ManipulationException {
+        stubFor(
+                post(urlEqualTo("/da/rest/v-1/" + DefaultTranslator.Endpoint.LOOKUP_LATEST))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(200)
+                                        .withHeader("Content-Type", "application/json;charset=utf-8")
+                                        .withBody(
+                                                "[{\"groupId\":\"org.acme.gradle\",\"artifactId\":\"root\",\"version\":\"3.0\",\"latestVersion\":\"3.0.0.redhat-00002\"}]")));
+
+        final File projectRoot = tempDir.newFolder("simple-existing-manipulation");
+        final Map<String, String> gmeProps = new HashMap<>();
+        gmeProps.put("versionOverride", "3.0");
+        gmeProps.put("versionIncrementalSuffix", "redhat");
+        gmeProps.put("scanProjectsWithNoPublications", "true");
+
+        final TestManipulationModel alignmentModel = TestUtils.align(projectRoot, projectRoot.getName(), gmeProps);
+
+        // DA LOOKUP_LATEST must receive versionOverride ("3.0.0"), NOT the manipulation.json version ("1.0.1.redhat-00001").
+        verify(
+                postRequestedFor(urlEqualTo("/da/rest/v-1/" + DefaultTranslator.Endpoint.LOOKUP_LATEST))
+                        .withRequestBody(containing("\"version\":\"3.0\""))
+                        .withRequestBody(containing("\"artifactId\":\"root\"")));
+
+        verify(
+                0,
+                postRequestedFor(urlEqualTo("/da/rest/v-1/" + DefaultTranslator.Endpoint.LOOKUP_LATEST))
+                        .withRequestBody(containing("\"version\":\"1.0.1.redhat-00001\"")));
+
+        assertThat(alignmentModel).isNotNull().satisfies(am -> {
+            assertThat(am.findCorrespondingChild("root")).satisfies(root -> {
+                assertThat(root.getGroup()).isEqualTo("org.acme.gradle");
+                assertThat(root.getName()).isEqualTo("root");
+                assertThat(root.getVersion()).isEqualTo("3.0.0.redhat-00003");
+            });
+        });
     }
 }

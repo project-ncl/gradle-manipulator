@@ -15,12 +15,11 @@ updates:
     # a compromised new version
     cooldown:
       default-days: 7
-      # Exclude our own repos from cooldown
-      # https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-
+      # Exclude our own repos from cooldown (match org.group:xyz and org.group.subgroup:xyz)
       exclude:
         - "org.jboss.da:*"
-        - "org.jboss.pnc*:*"        # match org.jboss.pnc:xyz and org.jboss.pnc.group:xyz
-        - "org.commonjava*:*"       # match org.commonjava:xyz and org.commonjava.group:xyz
+        - "org.jboss.pnc*:*"
+        - "org.commonjava*:*"
     # Frozen branches use string concatenation in build.gradle.kts to hide their version
     # literals from Dependabot's static parser (VALUE_REGEX requires a single quoted token).
     # Only the active/highest-Gradle branch of each plugin uses a plain literal and receives
@@ -49,7 +48,6 @@ updates:
       # See https://github.com/project-ncl/gradle-manipulator/pull/689
       - dependency-name: "org.eclipse.jgit:org.eclipse.jgit"
         update-types: ["version-update:semver-major"]
-
   # - package-ecosystem: "sbt"
   #   directory: "/" # Location of package manifests
   #   schedule:
@@ -78,7 +76,6 @@ updates:
   #       - "org.jboss.da:*"
   #       - "org.jboss.pnc*:*"        # match org.jboss.pnc:xyz and org.jboss.pnc.group:xyz
   #       - "org.commonjava*:*"       # match org.commonjava:xyz and org.commonjava.group:xyz
-
   - package-ecosystem: "github-actions" # Also update Github actions
     directory: "/"
     schedule:
@@ -88,5 +85,10 @@ updates:
     # a compromised new version
     cooldown:
       default-days: 7
+      # Exclude our own shared actions repo from cooldown
       exclude:
         - "project-ncl/shared-github-actions/*"
+    groups:
+      shared-github-actions:
+        patterns:
+          - "project-ncl/shared-github-actions/*"

@@ -36,11 +36,10 @@ public class JavadocProxyFlagsAction implements Action<Project> {
     private static final String[] PROXY_PROPERTIES = {
             "http.proxyHost",
             "http.proxyPort",
-            "http.proxyUser",
-            "http.proxyPassword",
             "https.proxyHost",
             "https.proxyPort",
             "http.nonProxyHosts",
+            "https.nonProxyHosts",
     };
 
     private final Logger logger = GMLogger.getLogger(getClass());
@@ -73,11 +72,11 @@ public class JavadocProxyFlagsAction implements Action<Project> {
         // It handles zero, one, or many Javadoc tasks without throwing when none exist.
         project.getTasks().withType(Javadoc.class).configureEach(task -> {
             MinimalJavadocOptions options = task.getOptions();
-            // getJFlags() returns the current list; copy it to avoid aliasing issues.
-            List<String> existing = new ArrayList<>(options.getJFlags());
+            List<String> existing = options.getJFlags();
+            List<String> toAdd = new ArrayList<>();
             for (String flag : flags) {
-                if (!existing.contains(flag)) {
-                    existing.add(flag);
+                if (existing == null || !existing.contains(flag)) {
+                    toAdd.add(flag);
                     logger.info(
                             "Javadoc task '{}' in project '{}': adding proxy jFlag '{}'",
                             task.getName(),
@@ -85,7 +84,9 @@ public class JavadocProxyFlagsAction implements Action<Project> {
                             flag);
                 }
             }
-            options.jFlags(existing.toArray(new String[0]));
+            if (!toAdd.isEmpty()) {
+                options.jFlags(toAdd.toArray(new String[0]));
+            }
         });
     }
 }

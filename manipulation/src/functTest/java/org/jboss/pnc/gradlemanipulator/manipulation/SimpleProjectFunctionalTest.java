@@ -7,9 +7,11 @@ import static org.junit.Assume.assumeTrue;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.jar.JarInputStream;
 import java.util.jar.Manifest;
 import org.apache.maven.model.Model;
@@ -232,6 +234,65 @@ public class SimpleProjectFunctionalTest {
                 .contains("adding proxy jFlag '-Dhttp.proxyHost=proxy.example.test'");
         assertThat(buildResult.getOutput())
                 .contains("adding proxy jFlag '-Dhttp.proxyPort=8080'");
+    }
+
+    @Test
+    public void ensureJavadocExternalLinksRemovedWhenProxyConfigured() throws IOException, URISyntaxException {
+        assumeTrue(GradleVersion.current().compareTo(GradleVersion.version("5.0")) >= 0);
+
+        final File simpleProjectRoot = tempDir.newFolder("simple-project");
+        TestUtils.copyDirectory("simple-project", simpleProjectRoot);
+        final Path buildFile = simpleProjectRoot.toPath().resolve("build.gradle");
+        assertThat(buildFile).exists();
+        // An unreachable external link would make javadoc fail (non-zero exit) if it were fetched.
+        // linksOffline does not fetch anything, so it must be left alone.
+        Files.write(
+                buildFile,
+                ("\napi { options.links 'https://docs.example.invalid/api/'\n"
+                        + "options.linksOffline 'https://offline.example.invalid/api/', '"
+                        + simpleProjectRoot.getAbsolutePath().replace("\\", "/")
+                        + "/offline-docs' }\n").getBytes(StandardCharsets.UTF_8),
+                StandardOpenOption.APPEND);
+        final Path offlineDocs = Files.createDirectories(simpleProjectRoot.toPath().resolve("offline-docs"));
+        Files.write(offlineDocs.resolve("package-list"), "org.acme\n".getBytes(StandardCharsets.UTF_8));
+
+        System.setProperty("http.proxyHost", "proxy.example.test");
+        System.setProperty("http.proxyPort", "8080");
+
+        final BuildResult buildResult = TestUtils.createGradleRunner()
+                .withProjectDir(simpleProjectRoot)
+                .withArguments("--info", "api")
+                .build();
+
+        assertThat(buildResult.task(":api").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        assertThat(buildResult.getOutput())
+                .contains("removing external link 'https://docs.example.invalid/api/'");
+        assertThat(buildResult.getOutput()).doesNotContain("offline.example.invalid' as the proxy");
+        assertThat(buildResult.getOutput()).doesNotContain("Error fetching URL");
+    }
+
+    @Test
+    public void ensureJavadocExternalLinksKeptWithoutProxy() throws IOException, URISyntaxException {
+        assumeTrue(GradleVersion.current().compareTo(GradleVersion.version("5.0")) >= 0);
+
+        final File simpleProjectRoot = tempDir.newFolder("simple-project");
+        TestUtils.copyDirectory("simple-project", simpleProjectRoot);
+        final Path buildFile = simpleProjectRoot.toPath().resolve("build.gradle");
+        // Only checks that nothing is removed: the link is added to a task that is not executed.
+        Files.write(
+                buildFile,
+                ("\napi { options.links 'https://docs.example.invalid/api/' }\n"
+                        + "task printLinks { doLast { println 'LINKS=' + api.options.links } }\n")
+                        .getBytes(StandardCharsets.UTF_8),
+                StandardOpenOption.APPEND);
+
+        final BuildResult buildResult = TestUtils.createGradleRunner()
+                .withProjectDir(simpleProjectRoot)
+                .withArguments("--info", "printLinks")
+                .build();
+
+        assertThat(buildResult.getOutput()).contains("LINKS=[https://docs.example.invalid/api/]");
+        assertThat(buildResult.getOutput()).doesNotContain("removing external link");
     }
 
     @Test

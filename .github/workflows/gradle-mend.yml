@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    uses: project-ncl/shared-github-actions/.github/workflows/gradle-ci.yml@fdb1cca052bd9378c4207921f86a86bee651e205 # v0.0.29
+    uses: project-ncl/shared-github-actions/.github/workflows/gradle-ci.yml@c01766dcb14243767bb9763d82f437b4ad93e9dd # v0.0.30
     with:
       java_version: "17"
       gradle_version: "9.3.0"
@@ -25,7 +25,7 @@ jobs:
 
   call-mend-ci:
     needs: build
-    uses: project-ncl/shared-github-actions/.github/workflows/mend-ci.yml@fdb1cca052bd9378c4207921f86a86bee651e205 # v0.0.29
+    uses: project-ncl/shared-github-actions/.github/workflows/mend-ci.yml@c01766dcb14243767bb9763d82f437b4ad93e9dd # v0.0.30
     with:
       project_name: 'project-ncl/gradle-manipulator'
       SCA: true

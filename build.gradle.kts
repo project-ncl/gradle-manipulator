@@ -54,7 +54,7 @@ plugins {
     if (GradleVersion.current() < GradleVersion.version("7.0")) {
         id("org.ajoberstar" + ".grgit") version "4.1.1" // frozen: Gradle <7.0
     } else {
-        id("org.ajoberstar.grgit") version "5.3.3"
+        id("org.ajoberstar.grgit") version "5.3.4"
     }
 
     // NOTE: See comment above re. frozen branch plugin ID concatenation.
